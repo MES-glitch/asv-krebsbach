@@ -8,6 +8,7 @@ const termine = defineCollection({
     titel: z.string(),
     datum: z.coerce.date(),
     bis: z.coerce.date().optional(),
+    nurMonat: z.boolean().default(false),
     uhrzeit: z.string().optional(),
     ort: z.string().optional(),
     kategorie: z.enum(['Arbeitseinsatz', 'Hegefischen', 'Versammlung', 'Veranstaltung', 'Sonstiges']).default('Sonstiges'),

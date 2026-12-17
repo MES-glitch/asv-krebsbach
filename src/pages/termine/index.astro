@@ -1,0 +1,58 @@
+---
+import { getCollection } from 'astro:content';
+import Basis from '../../layouts/Basis.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import TerminListe from '../../components/TerminListe.astro';
+import verein from '../../data/verein.json';
+import { heute, terminEnde, url } from '../../lib/utils';
+
+const alle = await getCollection('termine');
+const ab = heute();
+const kommend = alle
+  .filter((t) => terminEnde(t.data) >= ab)
+  .sort((a, b) => a.data.datum.getTime() - b.data.datum.getTime());
+const vergangen = alle
+  .filter((t) => terminEnde(t.data) < ab)
+  .sort((a, b) => b.data.datum.getTime() - a.data.datum.getTime())
+  .slice(0, 10);
+
+// Jahre, für die es einen Jahresplan gibt (aktuelles Jahr nur, solange noch etwas ansteht)
+const planJahre = [...new Set(kommend.map((t) => t.data.datum.getUTCFullYear()))].sort();
+---
+<Basis titel="Termine" beschreibung="Arbeitseinsätze, Hegefischen, Versammlungen und Veranstaltungen des Vereins.">
+  <SeitenKopf dachzeile="Was ansteht" titel="Termine" beschreibung="Arbeitseinsätze, Hegefischen, Versammlungen und Veranstaltungen." />
+  <section class="abschnitt">
+    <div class="container prosa">
+      {planJahre.length > 0 && (
+        <a class="plan-hinweis" href={url('/termine/jahresplan/')}>
+          <span class="plan-hinweis__jahr">{planJahre.at(-1)}</span>
+          <span>
+            <strong>Jahresplan {planJahre.join(' / ')}</strong>
+            <span class="leise">Alle Termine des Jahres auf einen Blick – auch zum Ausdrucken.</span>
+          </span>
+          <span class="plan-hinweis__pfeil" aria-hidden="true">→</span>
+        </a>
+      )}
+      {kommend.length ? <TerminListe termine={kommend} /> : <p class="leise">Aktuell sind keine Termine eingetragen.</p>}
+      {verein.termineHinweis && <p class="termine-hinweis">{verein.termineHinweis}</p>}
+      {vergangen.length > 0 && (
+        <details class="vergangen">
+          <summary>Vergangene Termine</summary>
+          <TerminListe termine={vergangen} />
+        </details>
+      )}
+    </div>
+  </section>
+</Basis>
+
+<style>
+  .plan-hinweis { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; padding: 0.9rem 1.1rem; border-radius: var(--radius); background: var(--sonne-300); color: var(--sonne-800); text-decoration: none; transition: transform 0.15s; }
+  .plan-hinweis:hover { transform: translateY(-2px); }
+  .plan-hinweis strong { display: block; font-family: var(--schrift-titel); font-size: 1.3rem; color: var(--blau-900); }
+  .plan-hinweis .leise { color: var(--sonne-800); }
+  .plan-hinweis__jahr { flex: none; font-family: var(--schrift-titel); font-weight: 700; font-size: 1.15rem; background: var(--blau-700); color: var(--weiss); border-radius: 14px; padding: 0.65rem 0.7rem; }
+  .plan-hinweis__pfeil { margin-left: auto; font-size: 1.5rem; color: var(--blau-700); }
+  .termine-hinweis { margin-top: 1.5rem; padding: 0.9rem 1.25rem; background: var(--blau-100); color: var(--blau-900); border-radius: var(--radius-klein); }
+  .vergangen { margin-top: 2.5rem; opacity: 0.8; }
+  .vergangen summary { cursor: pointer; font-weight: 600; margin-bottom: 1rem; }
+</style>

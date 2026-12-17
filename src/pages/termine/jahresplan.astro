@@ -1,0 +1,166 @@
+---
+// Jahresplan: alle Termine eines Jahres als Monatsübersicht (auch zum Ausdrucken).
+import { getCollection } from 'astro:content';
+import Basis from '../../layouts/Basis.astro';
+import SeitenKopf from '../../components/SeitenKopf.astro';
+import verein from '../../data/verein.json';
+import { heute, terminEnde, url, tag } from '../../lib/utils';
+
+const alle = await getCollection('termine');
+const ab = heute();
+
+// Gezeigt werden alle Jahre ab dem aktuellen Jahr, in denen noch etwas ansteht.
+const jahre = [...new Set(alle.filter((t) => terminEnde(t.data) >= ab).map((t) => t.data.datum.getUTCFullYear()))].sort();
+
+const monatsNamen = Array.from({ length: 12 }, (_, m) =>
+  new Date(Date.UTC(2000, m, 1)).toLocaleDateString('de-DE', { month: 'long', timeZone: 'UTC' }),
+);
+
+const plaene = jahre.map((jahr) => {
+  const termine = alle
+    .filter((t) => t.data.datum.getUTCFullYear() === jahr)
+    .sort((a, b) => a.data.datum.getTime() - b.data.datum.getTime());
+  const monate = monatsNamen.map((name, m) => ({
+    name,
+    termine: termine.filter((t) => t.data.datum.getUTCMonth() === m),
+  }));
+  return { jahr, anzahl: termine.length, monate };
+});
+
+const wochentag = (d: Date) => d.toLocaleDateString('de-DE', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
+
+function tagText(d: { datum: Date; bis?: Date; nurMonat?: boolean }) {
+  if (d.nurMonat) return 'im ' + d.datum.toLocaleDateString('de-DE', { month: 'long', timeZone: 'UTC' });
+  if (!d.bis) return `${wochentag(d.datum)}, ${tag(d.datum)}.`;
+  const gleicherMonat = d.bis.getUTCMonth() === d.datum.getUTCMonth();
+  return gleicherMonat
+    ? `${tag(d.datum)}.–${tag(d.bis)}.`
+    : `${tag(d.datum)}.${String(d.datum.getUTCMonth() + 1).padStart(2, '0')}.–${tag(d.bis)}.${String(d.bis.getUTCMonth() + 1).padStart(2, '0')}.`;
+}
+
+const kategorien = ['Versammlung', 'Arbeitseinsatz', 'Hegefischen', 'Veranstaltung', 'Sonstiges'] as const;
+const titel = jahre.length ? `Jahresplan ${jahre.join(' / ')}` : 'Jahresplan';
+---
+<Basis titel={titel} beschreibung={`Alle Termine des ASV Krebsbach im Überblick: ${titel}.`}>
+  <SeitenKopf dachzeile="Termine auf einen Blick" titel={titel} beschreibung="Versammlungen, Arbeitseinsätze, Fischen und Feste – das ganze Vereinsjahr auf einer Seite." />
+
+  <section class="abschnitt">
+    <div class="container">
+      <div class="werkzeuge">
+        <a class="knopf knopf--leise" href={url('/termine/')}>← Alle Termine als Liste</a>
+        <button class="knopf" type="button" onclick="window.print()">Jahresplan drucken</button>
+      </div>
+
+      {plaene.length === 0 && <p class="leise">Für die kommende Zeit ist noch kein Jahresplan eingetragen.</p>}
+
+      {plaene.map((p) => (
+        <article class="plan">
+          <header class="plan__kopf">
+            <span class="plan__marke">ASV Krebsbach</span>
+            <h2>Jahresplan <span>{p.jahr}</span></h2>
+          </header>
+
+          <ul class="legende" aria-label="Legende">
+            {kategorien.filter((k) => p.monate.some((m) => m.termine.some((t) => t.data.kategorie === k))).map((k) => (
+              <li><span class={`punkt punkt--${k.toLowerCase()}`}></span>{k}</li>
+            ))}
+            {p.monate.some((m) => m.termine.some((t) => t.data.nurMitglieder)) && <li><span class="mitglied">M</span>nur für Mitglieder</li>}
+          </ul>
+
+          <ol class="monate">
+            {p.monate.map((m) => (
+              <li class:list={['monat', { 'monat--leer': m.termine.length === 0 }]}>
+                <h3>{m.name}</h3>
+                {m.termine.length > 0 ? (
+                  <ul class="eintraege">
+                    {m.termine.map((t) => (
+                      <li class={`eintrag eintrag--${t.data.kategorie.toLowerCase()}`}>
+                        <span class="eintrag__tag">{tagText(t.data)}</span>
+                        <span class="eintrag__titel">
+                          {t.data.titel}
+                          {t.data.nurMitglieder && <span class="mitglied" title="nur für Mitglieder">M</span>}
+                        </span>
+                        {(t.data.uhrzeit || t.body?.trim()) && (
+                          <span class="eintrag__info">
+                            {t.data.uhrzeit && `${t.data.uhrzeit} Uhr`}
+                            {t.data.uhrzeit && t.body?.trim() && ' · '}
+                            {t.body?.trim()}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p class="keine">–</p>
+                )}
+              </li>
+            ))}
+          </ol>
+
+          <div class="plan__fuss">
+            {verein.termineHinweis && <p>* {verein.termineHinweis}</p>}
+            <p class="petri">Petri Heil!</p>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+</Basis>
+
+<style>
+  .werkzeuge { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between; margin-bottom: 1.75rem; }
+  button.knopf { cursor: pointer; border: 0; font: inherit; }
+
+  .plan { background: var(--weiss); border: 1px solid var(--rand); border-radius: var(--radius); padding: clamp(1.1rem, 3vw, 2.25rem); position: relative; overflow: hidden; }
+  .plan + .plan { margin-top: 2.5rem; }
+  .plan::before { content: ''; position: absolute; top: -90px; right: -70px; width: 260px; height: 220px; background: var(--blau-100); border-radius: 58% 42% 47% 53% / 52% 46% 54% 48%; }
+  .plan::after { content: ''; position: absolute; top: -30px; right: 150px; width: 80px; height: 70px; background: var(--sonne-300); opacity: 0.55; border-radius: 63% 37% 54% 46% / 45% 55% 45% 55%; }
+  .plan > * { position: relative; z-index: 1; }
+
+  .plan__kopf h2 { margin: 0.1rem 0 0; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1; color: var(--blau-700); }
+  .plan__kopf h2 span { color: var(--koralle-800); }
+  .plan__marke { font-family: var(--schrift-titel); font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; font-size: 0.9rem; color: var(--text-leise); }
+
+  .legende { list-style: none; padding: 0; margin: 1rem 0 1.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: 0.95rem; color: var(--text-leise); }
+  .legende li { display: inline-flex; align-items: center; gap: 0.4rem; }
+
+  .punkt { width: 0.75rem; height: 0.75rem; border-radius: 50%; background: #c9c6d6; display: inline-block; }
+  .punkt--versammlung, .eintrag--versammlung { --farbe: var(--blau-700); }
+  .punkt--arbeitseinsatz, .eintrag--arbeitseinsatz { --farbe: #d08a1e; }
+  .punkt--hegefischen, .eintrag--hegefischen { --farbe: #0f8a84; }
+  .punkt--veranstaltung, .eintrag--veranstaltung { --farbe: #e0674a; }
+  .punkt--sonstiges, .eintrag--sonstiges { --farbe: #8f8ca3; }
+  .punkt { background: var(--farbe); }
+
+  .mitglied { display: inline-grid; place-items: center; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--blau-100); color: var(--blau-700); font-family: var(--schrift-titel); font-weight: 700; font-size: 0.7rem; margin-left: 0.35rem; vertical-align: 0.15em; }
+  .legende .mitglied { margin-left: 0; }
+
+  .monate { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.9rem; }
+  .monat { background: var(--creme); border-radius: var(--radius-klein); padding: 0.85rem 1rem 1rem; border: 1px solid var(--rand); }
+  .monat h3 { margin: 0 0 0.55rem; font-size: 1.15rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--blau-700); }
+  .monat--leer { opacity: 0.55; }
+  .monat--leer h3 { color: var(--text-leise); }
+  .keine { margin: 0; color: var(--text-leise); }
+
+  .eintraege { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.55rem; }
+  .eintrag { border-left: 4px solid var(--farbe); padding: 0.1rem 0 0.1rem 0.65rem; display: grid; }
+  .eintrag__tag { font-family: var(--schrift-titel); font-weight: 600; font-size: 0.9rem; color: var(--farbe); text-transform: none; }
+  .eintrag__titel { font-weight: 600; line-height: 1.25; }
+  .eintrag__info { font-size: 0.9rem; color: var(--text-leise); line-height: 1.35; margin-top: 0.1rem; }
+
+  .plan__fuss { margin-top: 1.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 0.5rem 1.5rem; }
+  .plan__fuss p { margin: 0; color: var(--text-leise); font-size: 0.95rem; max-width: 40rem; }
+  .plan__fuss .petri { font-family: var(--schrift-titel); font-weight: 700; font-size: 1.6rem; color: var(--blau-700); }
+
+  @media print {
+    @page { size: A4 portrait; margin: 12mm; }
+    :global(header.kopf), :global(.seitenkopf), :global(footer), .werkzeuge { display: none !important; }
+    :global(body) { background: #fff !important; }
+    :global(.abschnitt) { padding: 0 !important; }
+    .plan { border: 0; padding: 0; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .plan + .plan { break-before: page; }
+    .monate { grid-template-columns: repeat(3, 1fr); gap: 3mm; }
+    .monat { break-inside: avoid; padding: 2.5mm 3mm; }
+    .plan__fuss { margin-top: 5mm; }
+  }
+</style>

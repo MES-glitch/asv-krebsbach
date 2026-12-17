@@ -6,9 +6,9 @@ import TerminListe from '../components/TerminListe.astro';
 import NewsKarte from '../components/NewsKarte.astro';
 import verein from '../data/verein.json';
 import start from '../data/startseite.json';
-import { url, heute } from '../lib/utils';
+import { url, heute, terminEnde } from '../lib/utils';
 
-const termine = (await getCollection('termine', (t) => (t.data.bis ?? t.data.datum) >= heute()))
+const termine = (await getCollection('termine', (t) => terminEnde(t.data) >= heute()))
   .sort((a, b) => a.data.datum.getTime() - b.data.datum.getTime())
   .slice(0, 3);
 

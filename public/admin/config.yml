@@ -35,6 +35,7 @@ collections:
       - { name: titel, label: Titel, widget: string }
       - { name: datum, label: Datum, widget: datetime, time_format: false, date_format: "DD.MM.YYYY", format: "YYYY-MM-DD" }
       - { name: bis, label: "Bis (nur bei mehrtägigen Terminen)", widget: datetime, time_format: false, date_format: "DD.MM.YYYY", format: "YYYY-MM-DD", required: false }
+      - { name: nurMonat, label: "Nur Monat anzeigen (genauer Tag steht noch nicht fest)", widget: boolean, default: false, hint: "Als Datum dann einfach einen Tag in der Monatsmitte wählen – angezeigt wird nur der Monat, z. B. „Juli 2027“." }
       - { name: uhrzeit, label: Uhrzeit, widget: string, required: false, hint: "z. B. 09:00 oder 09:00–13:00" }
       - { name: ort, label: Ort, widget: string, required: false }
       - name: kategorie

@@ -1,6 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
-import { tag, monat, datumKurz } from '../lib/utils';
+import { tag, monat, terminDatumText } from '../lib/utils';
 
 interface Props {
   termine: CollectionEntry<'termine'>[];
@@ -11,15 +11,24 @@ const { termine } = Astro.props;
   {termine.map((t) => (
     <li class="termin karte">
       <div class="termin__datum" aria-hidden="true">
-        <span class="termin__tag">{tag(t.data.datum)}</span>
-        <span class="termin__monat">{monat(t.data.datum)}</span>
+        {t.data.nurMonat ? (
+          <>
+            <span class="termin__tag termin__tag--monat">{monat(t.data.datum)}</span>
+            <span class="termin__monat">{t.data.datum.getUTCFullYear()}</span>
+          </>
+        ) : (
+          <>
+            <span class="termin__tag">{tag(t.data.datum)}</span>
+            <span class="termin__monat">{monat(t.data.datum)}</span>
+          </>
+        )}
       </div>
       <div class="termin__info">
         <span class={`etikett etikett--${t.data.kategorie.toLowerCase()}`}>{t.data.kategorie}</span>
         {t.data.nurMitglieder && <span class="etikett">nur Mitglieder</span>}
         <h3>{t.data.titel}</h3>
         <p class="leise">
-          {datumKurz(t.data.datum)}{t.data.bis && ` – ${datumKurz(t.data.bis)}`}
+          {terminDatumText(t.data)}
           {t.data.uhrzeit && ` · ${t.data.uhrzeit} Uhr`}
           {t.data.ort && ` · ${t.data.ort}`}
         </p>
@@ -34,6 +43,7 @@ const { termine } = Astro.props;
   .termin { display: flex; gap: 1.1rem; padding: 1rem 1.1rem; align-items: flex-start; background: var(--weiss); box-shadow: none; border: 1px solid var(--rand); }
   .termin__datum { flex: none; width: 4.25rem; text-align: center; background: var(--blau-700); border-radius: 16px; padding: 0.55rem 0; color: var(--weiss); font-family: var(--schrift-titel); }
   .termin__tag { display: block; font-size: 1.9rem; font-weight: 700; line-height: 1; }
+  .termin__tag--monat { font-size: 1.35rem; padding: 0.2rem 0 0.15rem; }
   .termin__monat { display: block; font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.85; }
   .termin__info { min-width: 0; }
   .termin h3 { font-size: 1.35rem; margin: 0.35rem 0 0.15rem; overflow-wrap: break-word; hyphens: auto; }
